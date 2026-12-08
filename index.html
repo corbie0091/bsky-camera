@@ -498,7 +498,14 @@
         background: #eaf2ff; color: #1e4faf; border-color: #2563eb;
       }
       .app[data-mode="store"] .share { grid-column: 1 / -1; }
-      .subtitle { color: #63758a; }
+      /* 촬영 유형에 맞춰 상단 설명과 결과 버튼의 색상을 통일합니다. */
+      .app[data-mode="conversion"] .subtitle { color: #1b7130; }
+      .app[data-mode="conversion"] .save { background: #1b7130; }
+      .app[data-mode="conversion"] .share { background: #237e3a; }
+      .app[data-mode="additional"] .subtitle { color: #812091; }
+      .app[data-mode="additional"] .save { background: #70207e; }
+      .app[data-mode="additional"] .share { background: #812091; }
+      .app[data-mode="store"] .subtitle { color: #1e4faf; }
       .status:empty { display: none; }
       .header-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
       .quality-menu { position: relative; flex-shrink: 0; z-index: 10; }
