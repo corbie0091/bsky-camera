@@ -1268,6 +1268,10 @@
           if (photoUrl) URL.revokeObjectURL(photoUrl);
           photoUrl = URL.createObjectURL(photo);
           preview.src = photoUrl;
+          // 이미지가 준비된 뒤에만 고정된 미리보기를 교체합니다.
+          if (typeof preview.decode === "function") {
+            try { await preview.decode(); } catch (error) { /* 브라우저의 일반 로딩을 사용합니다. */ }
+          }
           preview.hidden = false;
           cameraCanvas.hidden = true;
           overlay.hidden = true;
@@ -1605,9 +1609,16 @@
         const photoTime = new Date(),
           locationPromise = getApproxLocation();
         photoDigitalZoom = digitalZoom;
-        let source = video,
-          width = video.videoWidth,
-          height = video.videoHeight;
+        // 사진 촬영 중 카메라가 일시적으로 검은 프레임을 보내더라도
+        // 마지막 미리보기를 유지하고, 대체 촬영용 프레임도 미리 확보합니다.
+        stopPreview();
+        const still = document.createElement("canvas");
+        still.width = video.videoWidth;
+        still.height = video.videoHeight;
+        still.getContext("2d").drawImage(video, 0, 0, still.width, still.height);
+        let source = still,
+          width = still.width,
+          height = still.height;
         try {
           const track = stream && stream.getVideoTracks()[0];
           if (
@@ -1638,14 +1649,6 @@
             "고해상도 사진 촬영이 지원되지 않아 카메라 영상으로 촬영합니다.",
             error,
           );
-        }
-        // 위치 권한을 기다리는 동안 영상이 바뀌지 않도록 현재 프레임을 고정합니다.
-        if (source === video) {
-          const still = document.createElement("canvas");
-          still.width = width;
-          still.height = height;
-          still.getContext("2d").drawImage(video, 0, 0, width, height);
-          source = still;
         }
         await processImage(source, width, height, photoTime, locationPromise);
       });
