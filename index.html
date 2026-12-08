@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="theme-color" content="#ffffff" />
-    <title>비스카이 전환 사진 촬영</title>
+    <title>비스카이 사진 촬영</title>
     <style>
       @font-face {
         font-family: Paperlogy;
@@ -484,6 +484,22 @@
       .dialog-actions button {
         flex: 1;
       }
+      /* 촬영 유형은 제목 아래에 한 줄로 배치합니다. */
+      header { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+      .mode-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .mode-nav a { padding: 0 4px; }
+      .app[data-mode="store"] .mode-nav a[aria-current="page"] {
+        color: #1e4faf; background: #eaf2ff; border-color: #2563eb;
+      }
+      .app[data-mode="store"] .heading { color: #1e4faf; }
+      .app[data-mode="store"] .capture { background: #2563eb; }
+      .app[data-mode="store"] .quality input:checked + span,
+      .app[data-mode="store"] .zoom-controls button[aria-pressed="true"] {
+        background: #eaf2ff; color: #1e4faf; border-color: #2563eb;
+      }
+      .app[data-mode="store"] .share { grid-column: 1 / -1; }
+      .subtitle { color: #63758a; }
+      .status:empty { display: none; }
     </style>
   </head>
   <body>
@@ -491,9 +507,10 @@
       <header>
         <div class="header-brand">
           <div class="brand">비스카이</div>
-          <div class="subtitle" id="subtitle">전환 사진 촬영 및 저장</div>
+          <div class="subtitle" id="subtitle">사진 촬영 및 저장</div>
         </div>
         <nav class="mode-nav" aria-label="촬영 유형 선택">
+          <a id="storeLink" href="#upsocamera">업소 보고</a>
           <a id="conversionLink" href="#/conversion" aria-current="page"
             >전환</a
           >
@@ -609,15 +626,6 @@
             위치를 주소로 바꿀 때 좌표가 카카오맵에 전달됩니다.
           </p>
         </details>
-        <p class="tip">
-          정사각형 사진에 시간, 날짜, 대략적인 도로명 주소와 로고가 표시됩니다.
-          주소 확인을 위해 위치 정보가 카카오맵으로 전송됩니다. 위치를 확인할 수
-          없으면 주소 확인 불가로 표시됩니다. 정확도가 낮으면 잘못된 주소 대신
-          위치 정확도 낮음으로 표시됩니다. GPS 오차에 따라 실제 주소와 다를 수
-          있습니다.<br />아이폰에서는 저장하기를 누른 후 공유창에서 이미지
-          저장을 선택해 주세요. 다른 기기에서는 사진이 다운로드될 수 있습니다.
-          사진은 기기에서 처리됩니다.
-        </p>
       </main>
       <footer>BSKY · 현장 사진 관리</footer>
     </div>
@@ -679,19 +687,28 @@
         photoUrl = null,
         starting = false,
         capturedAt = null;
-      let currentMode =
-        location.hash === "#/additional-order" ? "additional" : "conversion";
+      function modeFromHash(hash) {
+        if (hash === "#upsocamera" || hash === "#/upsocamera") return "store";
+        return hash === "#/additional-order" ? "additional" : "conversion";
+      }
+      function hashForMode(mode) {
+        return mode === "store" ? "#upsocamera" : mode === "additional" ? "#/additional-order" : "#/conversion";
+      }
+      let currentMode = modeFromHash(location.hash);
       let processingPhoto = false,
         originalCapture = null;
       const modeName = () =>
-        currentMode === "additional" ? "추가주문" : "전환";
+        currentMode === "store" ? "업소보고" : currentMode === "additional" ? "추가주문" : "전환";
       const photoHeading = (review = false) =>
         modeName() +
         (storeName ? " · " + storeName : "") +
         (review ? " 사진을 확인해 주세요" : " 사진을 촬영해 주세요");
       function applyModeUI() {
         $("app").dataset.mode = currentMode;
-        $("subtitle").textContent = modeName() + " 사진 촬영 및 저장";
+        $("subtitle").textContent = "사진 촬영 및 저장";
+        $("storeLink").setAttribute("aria-current", currentMode === "store" ? "page" : "false");
+        share.textContent = currentMode === "store" ? "업소 보고방에 공유하기" : "공유하기";
+        if (photo) save.hidden = currentMode === "store";
         document.title = "비스카이 " + modeName() + " 사진 촬영";
         $("conversionLink").setAttribute(
           "aria-current",
@@ -713,16 +730,13 @@
         }, 2800);
       }
       async function applyRoute() {
-        const next =
-          location.hash === "#/additional-order" ? "additional" : "conversion";
+        const next = modeFromHash(location.hash);
         if (next === currentMode) return;
         if (processingPhoto) {
           history.replaceState(
             null,
             "",
-            currentMode === "additional"
-              ? "#/additional-order"
-              : "#/conversion",
+            hashForMode(currentMode),
           );
           showModeNotice("사진 처리가 끝난 후 촬영 유형을 변경해 주세요.");
           return;
@@ -751,8 +765,7 @@
           photoUrl = newUrl;
           preview.src = newUrl;
           if (oldUrl) URL.revokeObjectURL(oldUrl);
-          const resultInfo = formatPhotoResult(result);
-          statusEl.textContent = modeName() + " 사진 · " + resultInfo;
+          statusEl.textContent = "";
         } catch (error) {
           console.error(error);
           currentMode = previous;
@@ -760,7 +773,7 @@
           history.replaceState(
             null,
             "",
-            previous === "additional" ? "#/additional-order" : "#/conversion",
+            hashForMode(previous),
           );
           statusEl.textContent =
             "촬영 유형을 변경하지 못했습니다. 다시 시도해 주세요.";
@@ -1190,9 +1203,11 @@
         qualityField.disabled = true;
         capture.disabled = true;
         pauseCameraForReview();
-        statusEl.textContent = "위치를 확인하고 사진을 처리하고 있습니다...";
+        statusEl.textContent = "사진 용량을 줄이고 있습니다...";
         try {
-          locationText = await locationPromise;
+          const prepareOverlay = async () => {
+            statusEl.textContent = "위치와 촬영 정보를 확인하고 있습니다...";
+            locationText = await locationPromise;
           if (!logoImage.complete)
             await new Promise((resolve) => {
               logoImage.onload = resolve;
@@ -1211,7 +1226,8 @@
               );
             }
           }
-          const result = await compress(source, width, height);
+          };
+          const result = await compress(source, width, height, prepareOverlay);
           photo = new File([result.blob], "bsky-photo.jpg", {
             type: "image/jpeg",
           });
@@ -1225,12 +1241,11 @@
           overlay.hidden = true;
           capture.hidden = true;
           zoomPanel.hidden = true;
-          save.hidden = false;
+          save.hidden = currentMode === "store";
           share.hidden = false;
           retake.hidden = false;
           $("heading").textContent = photoHeading(true);
-          const resultInfo = formatPhotoResult(result);
-          statusEl.textContent = resultInfo;
+          statusEl.textContent = "";
           const check = $("locationCheck"),
             checkText = $("locationCheckText");
           check.hidden = false;
@@ -1711,7 +1726,7 @@
           ) {
             showMessage(
               "공유할 수 없습니다",
-              "이 브라우저에서 사진 공유를 지원하지 않습니다. 저장 후 갤러리 또는 내 파일에서 공유해 주세요.",
+              currentMode === "store" ? "이 브라우저에서 사진 공유를 지원하지 않습니다. Safari 또는 Chrome에서 다시 열어 주세요." : "이 브라우저에서 사진 공유를 지원하지 않습니다. 저장 후 갤러리 또는 내 파일에서 공유해 주세요.",
             );
             return;
           }
@@ -1724,7 +1739,7 @@
           else
             showMessage(
               "공유할 수 없습니다",
-              "공유 창을 열지 못했습니다. 사진을 저장한 후 갤러리 또는 내 파일에서 공유해 주세요.",
+              currentMode === "store" ? "공유 창을 열지 못했습니다. Safari 또는 Chrome에서 다시 시도해 주세요." : "공유 창을 열지 못했습니다. 사진을 저장한 후 갤러리 또는 내 파일에서 공유해 주세요.",
             );
         }
       });
@@ -1761,60 +1776,63 @@
             : "";
         return `JPEG · ${(photo.size / 1024).toFixed(1)}KB · ${dimensions}${accuracy}`;
       }
-      async function compress(source, sourceWidth, sourceHeight) {
-        // 높은 해상도와 품질부터 시도하고, 목표 용량 안에서 최대 품질을 찾습니다.
+      async function compress(source, sourceWidth, sourceHeight, prepareOverlay) {
+        // 원본 사진을 먼저 JPEG로 압축한 뒤, 압축된 사진 위에 촬영 정보를 합성합니다.
         let maxSide = 4000;
+        let overlayReady = false;
         const side = Math.min(sourceWidth, sourceHeight) / photoDigitalZoom,
           offsetX = (sourceWidth - side) / 2,
           offsetY = (sourceHeight - side) / 2;
+        const encode = (canvas, quality) =>
+          new Promise((resolve, reject) =>
+            canvas.toBlob(
+              blob => blob ? resolve(blob) : reject(new Error("JPEG 변환 실패")),
+              "image/jpeg", quality,
+            ),
+          );
         for (let attempt = 0; attempt < 12; attempt++) {
           const scale = Math.min(1, maxSide / side);
-          const width = Math.max(1, Math.round(side * scale)),
-            height = width;
-          const canvas = document.createElement("canvas");
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d", { alpha: false });
+          const width = Math.max(1, Math.round(side * scale)), height = width;
+          const base = document.createElement("canvas");
+          base.width = width;
+          base.height = height;
+          const ctx = base.getContext("2d", { alpha: false });
           ctx.fillStyle = "#fff";
           ctx.fillRect(0, 0, width, height);
-          ctx.drawImage(
-            source,
-            offsetX,
-            offsetY,
-            side,
-            side,
-            0,
-            0,
-            width,
-            height,
-          );
-          drawLogo(ctx, width, height);
-          const encode = (quality) =>
-            new Promise((resolve, reject) =>
-              canvas.toBlob(
-                (b) => (b ? resolve(b) : reject(new Error("JPEG 변환 실패"))),
-                "image/jpeg",
-                quality,
-              ),
-            );
-          let blob = await encode(0.96);
-          if (blob.size <= maxBytes) return { blob, width, height };
-          blob = await encode(0.6);
-          if (blob.size <= maxBytes) {
-            let best = blob,
-              low = 0.6,
-              high = 0.96;
-            for (let i = 0; i < 7; i++) {
-              const quality = (low + high) / 2,
-                candidate = await encode(quality);
-              if (candidate.size <= maxBytes) {
-                best = candidate;
-                low = quality;
-              } else high = quality;
+          ctx.drawImage(source, offsetX, offsetY, side, side, 0, 0, width, height);
+          let compressed = await encode(base, 0.96);
+          if (compressed.size > maxBytes) {
+            compressed = await encode(base, 0.6);
+            if (compressed.size > maxBytes) {
+              maxSide = Math.max(1, Math.round(width * 0.82));
+              continue;
             }
-            return { blob: best, width, height };
+            let best = compressed, low = 0.6, high = 0.96;
+            for (let i = 0; i < 7; i++) {
+              const quality = (low + high) / 2;
+              const candidate = await encode(base, quality);
+              if (candidate.size <= maxBytes) { best = candidate; low = quality; }
+              else high = quality;
+            }
+            compressed = best;
           }
-          maxSide = Math.round(Math.max(width, height) * 0.82);
+          if (!overlayReady) {
+            if (prepareOverlay) await prepareOverlay();
+            overlayReady = true;
+          }
+          const compressedPhoto = await imageFromBlob(compressed);
+          const finalCanvas = document.createElement("canvas");
+          finalCanvas.width = width;
+          finalCanvas.height = height;
+          const finalContext = finalCanvas.getContext("2d", { alpha: false });
+          finalContext.drawImage(compressedPhoto, 0, 0, width, height);
+          drawLogo(finalContext, width, height);
+          // JPEG 파일 생성에는 최종 인코딩이 필요합니다. 글자와 로고는 고정된 높은 품질로 출력합니다.
+          const blob = await encode(finalCanvas, 0.95);
+          if (blob.size <= maxBytes) return { blob, width, height };
+          // 최종 파일이 목표보다 크면 사진 해상도를 줄여 처음부터 다시 처리합니다.
+          const shrink = Math.max(0.5, Math.min(0.9, Math.sqrt(maxBytes / blob.size) * 0.94));
+          maxSide = Math.max(1, Math.round(width * shrink));
         }
         throw new Error("선택한 용량 이하로 압축하지 못했습니다.");
       }
@@ -1885,7 +1903,7 @@
         const radius = Math.min(width * 0.012, badgeHeight / 2),
           bx = edge,
           by = height * 0.028;
-        ctx.fillStyle = currentMode === "additional" ? "#9C27B0" : "#58A65B";
+        ctx.fillStyle = currentMode === "store" ? "#2563EB" : currentMode === "additional" ? "#9C27B0" : "#58A65B";
         ctx.beginPath();
         ctx.moveTo(bx + radius, by);
         ctx.arcTo(
