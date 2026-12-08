@@ -1083,10 +1083,17 @@
         const generation = previewGeneration,
           ctx = cameraCanvas.getContext("2d", { alpha: false });
         let firstFrameReady = false;
-        function render() {
+        let lastPreviewDraw = 0;
+        function render(now) {
           previewFrame = null;
           if (generation !== previewGeneration || !stream || !stream.active)
             return;
+          // 화면 주사율에 맞추되 실제 그리기는 약 30fps로 제한합니다.
+          if (lastPreviewDraw && now - lastPreviewDraw < 30) {
+            previewFrame = requestAnimationFrame(render);
+            return;
+          }
+          lastPreviewDraw = now;
           if (
             video.readyState >= 2 &&
             video.videoWidth > 0 &&
@@ -1116,11 +1123,8 @@
               /* 다음 프레임에서 다시 시도합니다. */
             }
           }
-          previewTimer = setTimeout(() => {
-            previewTimer = null;
-            if (generation === previewGeneration)
-              previewFrame = requestAnimationFrame(render);
-          }, 1000 / 15);
+          if (generation === previewGeneration)
+            previewFrame = requestAnimationFrame(render);
         }
         previewFrame = requestAnimationFrame(render);
       }
@@ -1182,7 +1186,7 @@
                 facingMode: { ideal: "environment" },
                 width: { ideal: 3840 },
                 height: { ideal: 2160 },
-                frameRate: { ideal: 15 },
+                frameRate: { ideal: 30 },
               },
               audio: false,
             });
