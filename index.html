@@ -1722,6 +1722,7 @@
               return;
             }
             await navigator.share({ files: [photo] });
+            reset("다음 사진을 촬영해 주세요.");
           } catch (error) {
             if (error.name !== "AbortError")
               showMessage(
@@ -1741,6 +1742,7 @@
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
+        reset("다운로드를 시작했습니다. 다음 사진을 촬영해 주세요.");
       });
       $("confirmPhoto").addEventListener("click", () => {
         closeMessage();
@@ -1749,12 +1751,10 @@
       });
       $("closeDialog").addEventListener("click", () => {
         closeMessage();
-        reset("");
       });
       $("saveDialog").addEventListener("cancel", (e) => {
         e.preventDefault();
         closeMessage();
-        reset("");
       });
       share.addEventListener("click", async () => {
         if (!photo) return;
@@ -2088,7 +2088,15 @@
         }
       });
       window.addEventListener("pageshow", (event) => {
-        if (event.persisted && !photo) startCamera();
+        if (event.persisted && !photo && !processingPhoto) resumeCamera();
+      });
+      // 다운로드나 공유 화면에서 돌아왔을 때 미리보기를 다시 연결합니다.
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          stopPreview();
+        } else if (!photo && !processingPhoto && !starting && previewFrame === null) {
+          resumeCamera();
+        }
       });
       startCamera();
     </script>
