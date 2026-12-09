@@ -1818,7 +1818,7 @@
       }
       async function compress(source, sourceWidth, sourceHeight, prepareOverlay) {
         // 원본 사진을 먼저 JPEG로 압축한 뒤, 압축된 사진 위에 촬영 정보를 합성합니다.
-        let maxSide = 4000;
+        let maxSide = 3200;
         let overlayReady = false;
         const side = Math.min(sourceWidth, sourceHeight) / photoDigitalZoom,
           offsetX = (sourceWidth - side) / 2,
@@ -1844,11 +1844,11 @@
           if (compressed.size > maxBytes) {
             compressed = await encode(base, 0.6);
             if (compressed.size > maxBytes) {
-              maxSide = Math.max(1, Math.round(width * 0.82));
+              maxSide = Math.max(1, Math.round(width * Math.max(0.5, Math.min(0.82, Math.sqrt(maxBytes / compressed.size) * 0.94))));
               continue;
             }
             let best = compressed, low = 0.6, high = 0.96;
-            for (let i = 0; i < 7; i++) {
+            for (let i = 0; i < 4; i++) {
               const quality = (low + high) / 2;
               const candidate = await encode(base, quality);
               if (candidate.size <= maxBytes) { best = candidate; low = quality; }
